@@ -1,0 +1,9 @@
+# 개인 일정 비서 — 작업 메모
+
+- 사용자는 개발 경험이 없음: 설정 작업은 한국어로 단계별 안내, 응답도 한국어.
+- 개인 일정 전용(업무와 분리). 저장소는 구글 캘린더 전용 캘린더 → 갤럭시 캘린더 동기화가 폰 연동의 핵심.
+- 스택: Vite + React + TypeScript + FullCalendar **v6** (v7 아님, 버전 섞지 말 것) + vite-plugin-pwa.
+- 구조·확장 방법은 README.md 참고. 화면 코드는 `Store` 인터페이스에만 의존해야 함.
+- 검증: `npm run build` 후 `.claude/launch.json`의 `assistant-dev`로 실행해 브라우저에서 확인.
+- 진행 상황(2026-12-19): 구글 OAuth(테스트 모드, 원본 http://localhost:5173) 연결 완료, 갤럭시 캘린더 동기화·폰 알림·PC 알림 동작 확인됨. 클라이언트 ID는 사용자 브라우저 localStorage에만 있음(저장소에 넣지 말 것).
+- Node는 `C:\Program Files\nodejs` (PATH가 안 잡혀 있으면 Machine PATH 다시 읽기).

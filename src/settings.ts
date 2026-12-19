@@ -20,7 +20,8 @@ const KEY = 'pa.settings.v1';
 
 export const DEFAULT_SETTINGS: Settings = {
   mode: 'local',
-  googleClientId: '',
+  // 배포 시 빌드 환경변수로 넣어 두면 새 기기에서 입력할 필요가 없습니다 (클라이언트 ID는 비밀값이 아님)
+  googleClientId: import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '',
   calendarName: '개인 비서',
   calendarId: '',
   briefingTime: '08:00',
@@ -31,7 +32,11 @@ export const DEFAULT_SETTINGS: Settings = {
 export function loadSettings(): Settings {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+    if (raw) {
+      const saved = { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+      if (!saved.googleClientId) saved.googleClientId = DEFAULT_SETTINGS.googleClientId;
+      return saved;
+    }
   } catch {
     /* 손상된 설정은 무시 */
   }

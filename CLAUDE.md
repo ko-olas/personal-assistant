@@ -6,4 +6,5 @@
 - 구조·확장 방법은 README.md 참고. 화면 코드는 `Store` 인터페이스에만 의존해야 함.
 - 검증: `npm run build` 후 `.claude/launch.json`의 `assistant-dev`로 실행해 브라우저에서 확인.
 - 진행 상황(2026-12-19): 구글 OAuth(테스트 모드, 원본 http://localhost:5173) 연결 완료, 갤럭시 캘린더 동기화·폰 알림·PC 알림 동작 확인됨. 클라이언트 ID는 사용자 브라우저 localStorage에만 있음(저장소에 넣지 말 것).
+- 배포: GitHub `ko-olas/personal-assistant`(공개) → Pages https://ko-olas.github.io/personal-assistant/ , main 푸시 시 자동 배포. 커밋 이메일은 GitHub noreply 주소 사용(개인 이메일 노출 금지).
 - Node는 `C:\Program Files\nodejs` (PATH가 안 잡혀 있으면 Machine PATH 다시 읽기).

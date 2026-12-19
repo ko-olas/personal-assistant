@@ -4,7 +4,10 @@
 
 ## 실행
 
-- `실행.bat` 더블클릭 → 브라우저에서 <http://localhost:5173> 이 열립니다.
+- **인터넷 주소(PC·휴대폰 공통): <https://ko-olas.github.io/personal-assistant/>**
+  - `main` 브랜치에 올리면 GitHub Actions가 자동으로 빌드·배포합니다 (`.github/workflows/deploy.yml`).
+  - 저장소 변수 `GOOGLE_CLIENT_ID`가 있으면 새 기기에서 클라이언트 ID 입력이 필요 없습니다.
+- 개발용 로컬 실행: `실행.bat` 더블클릭 → 브라우저에서 <http://localhost:5173> 이 열립니다.
 - 처음에는 **로컬 모드**(이 PC 브라우저에만 저장)로 바로 쓸 수 있습니다.
 - 구글 연결: [docs/구글-연결-가이드.md](docs/구글-연결-가이드.md)
 

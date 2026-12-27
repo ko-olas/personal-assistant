@@ -1,4 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest';
+import { LedgerStore } from '../src/ledger/ledger';
 import { GoogleSheetTables, TABLE_NAMES, TABLES, type Row, type TableName } from '../src/ledger/tables';
 
 /** 구글 시트 API를 흉내 낸 가짜 서버 */
@@ -57,15 +58,15 @@ beforeEach(() => {
       }
       return json({});
     }
-    if (path.endsWith(':append')) {
-      writes.push({ valueInputOption: url.searchParams.get('valueInputOption') });
-      book[path.match(/'(.+)'/)![1]].push(...body.values);
-      return json({});
-    }
     if (path === `/v4/spreadsheets/${id}:batchUpdate`) {
       for (const r of body.requests) {
-        const { sheetId, startIndex } = r.deleteDimension.range;
-        book[Object.keys(book)[sheetId]].splice(startIndex - 1, 1);
+        const name = Object.keys(book)[(r.appendCells ?? (r.deleteDimension ?? r.repeatCell).range).sheetId];
+        if (r.appendCells) {
+          for (const row of r.appendCells.rows) {
+            book[name].push(row.values.map((v: any) => v.userEnteredValue.numberValue ?? v.userEnteredValue.stringValue));
+          }
+        }
+        if (r.deleteDimension) book[name].splice(r.deleteDimension.range.startIndex - 1, 1);
       }
       return json({});
     }
@@ -119,4 +120,31 @@ it('제목 줄이 바뀐 표를 알려 준다', async () => {
   header = (n) => (n === '내역' ? ['날짜', '항목'] : [...TABLES[n as TableName]]);
   await t.readAll();
   expect(t.changedTables).toEqual(['내역']);
+});
+
+it('한 칸 밀려 저장된 내역을 제자리로 옮기고 합계에 넣는다', async () => {
+  const A = 'd773f40c-6d61-4b34-a687-fe6c95be5f9f';
+  const B = 'dd3ff03e-47e9-4b34-a687-fe6c95be5f9f';
+  const F = '11111111-47e9-4b34-a687-fe6c95be5f9f';
+  await new GoogleSheetTables().readAll();
+  sheets['내역'] = [
+    ['', A, '2026-12-28', '지출', '스타벅스', 5000, '카페·간식'],
+    [crypto.randomUUID(), B, '2026-12-28', '지출', '스벅', 50000, '카페·간식', ''], // 직전 버전이 A열에 새 id를 채운 상태
+  ];
+  sheets['고정지출'] = [['', F, '월세', 500000, '주거·공과금', 25, '2026-11']];
+
+  const store = new LedgerStore(new GoogleSheetTables());
+  const d = await store.load('2026-12-28');
+  expect(d.entries.map((e) => [e.id, e.date, e.item, e.amount, e.category])).toEqual([
+    [A, '2026-12-28', '스타벅스', 5000, '카페·간식'],
+    [B, '2026-12-28', '스벅', 50000, '카페·간식'],
+    [`fix-${F}-2026-12`, '2026-12-25', '월세', 500000, '주거·공과금'],
+  ]);
+  expect(d.skipped).toEqual([]);
+  expect(sheets['내역'][0]).toEqual([A, '2026-12-28', '지출', '스타벅스', 5000, '카페·간식', '', '']);
+  expect(sheets['내역'][2].slice(0, 2)).toEqual([`fix-${F}-2026-12`, '2026-12-25']);
+
+  await store.removeEntry(B);
+  const again = await store.load('2026-12-28'); // 다시 읽어도 그대로이고, 중복도 없음
+  expect(again.entries.map((e) => e.item)).toEqual(['스타벅스', '월세']);
 });

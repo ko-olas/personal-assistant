@@ -5,6 +5,7 @@
 - 스택: Vite + React + TypeScript + FullCalendar **v6** (v7 아님, 버전 섞지 말 것) + vite-plugin-pwa.
 - 구조·확장 방법은 README.md 참고. 화면 코드는 `Store` 인터페이스에만 의존해야 함.
 - 가계부(`src/ledger`)는 캘린더와 연동하지 않음. 구글 시트 저장(권한은 drive.file만), 분류는 기기 안 낱말 규칙 + 사용자가 고친 내용 학습.
+- 구글 시트에 행을 추가할 때 `values:append` 금지: 숨긴 A열(id)을 건너뛰어 한 칸 밀림. `appendCells` 사용. 가짜 서버 테스트만으로는 못 잡으니 실제 시트 확인 필요.
 - 폰 아침 브리핑은 `scripts/아침브리핑.gs`(사용자가 Apps Script에 붙여넣음). 제목 접두어 `☀ 브리핑`과 할 일 `☐/✔`는 `googleStore.ts`와 맞춰야 함.
 - 검증: `npm test`, `npm run build` 후 `.claude/launch.json`의 `assistant-dev`로 실행해 브라우저에서 확인.
 - 진행 상황(2026-12-19): 구글 OAuth(테스트 모드, 원본 http://localhost:5173) 연결 완료, 갤럭시 캘린더 동기화·폰 알림·PC 알림 동작 확인됨. 클라이언트 ID는 사용자 브라우저 localStorage에만 있음(저장소에 넣지 말 것).

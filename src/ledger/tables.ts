@@ -67,7 +67,9 @@ const DRIVE = 'https://www.googleapis.com/drive/v3/files';
 const FILE_NAME = '개인 비서 가계부';
 /** 내용을 옮기고 더는 쓰지 않는 파일 이름 앞에 붙임 */
 const MERGED = '(합쳐짐)';
-const lastCol = (t: TableName) => String.fromCharCode(64 + TABLES[t].length);
+const lastCol = (t: TableName, extra = 0) => String.fromCharCode(64 + TABLES[t].length + extra);
+/** 앱이 만든 id (고정 지출로 등록된 내역은 'fix-id-YYYY-MM') */
+const ID = /^(fix-)?[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}(-\d{4}-\d{2})?$/;
 
 export class GoogleSheetTables implements TableBackend {
   private file: Promise<string> | null;
@@ -153,7 +155,7 @@ export class GoogleSheetTables implements TableBackend {
   async readAll(): Promise<AllRows> {
     const res = await this.values(':batchGet', {
       query: {
-        ranges: TABLE_NAMES.map((t) => `'${t}'!A1:${lastCol(t)}`),
+        ranges: TABLE_NAMES.map((t) => `'${t}'!A1:${lastCol(t, 1)}`),
         valueRenderOption: 'UNFORMATTED_VALUE',
         dateTimeRenderOption: 'SERIAL_NUMBER', // 시트의 날짜 표시 형식과 상관없이 읽기
       },
@@ -166,19 +168,30 @@ export class GoogleSheetTables implements TableBackend {
       return TABLES[t].some((h, c) => head[c] !== h);
     });
 
-    // 시트에 직접 적은 행은 숨겨진 id가 비어 있으므로 채워 줍니다 (앱에서 수정·삭제할 수 있도록)
-    const fill: { range: string; values: Row[] }[] = [];
+    // 숨겨진 id 열 때문에 생기는 문제를 바로잡습니다
+    const fix: { range: string; values: Row[] }[] = [];
+    let shifted = false;
     for (const t of ['내역', '고정지출'] as const) {
       out[t].forEach((row, i) => {
-        if (!row[0] && row.some((c) => c !== '')) {
+        const at = `'${t}'!A${i + 2}`;
+        if (ID.test(String(row[1] ?? ''))) {
+          // 예전 버전이 한 칸 오른쪽(B열부터)에 저장한 행 → 제자리로
+          const moved = row.slice(1);
+          out[t][i] = moved;
+          shifted = true;
+          const full = Array.from({ length: TABLES[t].length + 1 }, (_, c) => moved[c] ?? '');
+          fix.push({ range: `${at}:${lastCol(t, 1)}${i + 2}`, values: [full] });
+        } else if (!row[0] && row.some((c) => c !== '')) {
+          // 시트에 직접 적은 행 → 앱에서 수정·삭제할 수 있도록 id 채우기
           row[0] = crypto.randomUUID();
-          fill.push({ range: `'${t}'!A${i + 2}`, values: [[row[0]]] });
+          fix.push({ range: at, values: [[row[0]]] });
         }
       });
     }
-    if (fill.length) {
-      await this.values(':batchUpdate', { method: 'POST', body: { valueInputOption: 'RAW', data: fill } });
+    if (fix.length) {
+      await this.values(':batchUpdate', { method: 'POST', body: { valueInputOption: 'RAW', data: fix } });
     }
+    if (shifted) await this.unbold();
     return out;
   }
 
@@ -202,28 +215,58 @@ export class GoogleSheetTables implements TableBackend {
       await this.values(':batchUpdate', { method: 'POST', body: { valueInputOption: 'RAW', data: updates } });
     }
     if (adds.length) {
-      await this.values(`/${encodeURIComponent(`'${table}'!A1:${lastCol(table)}1`)}:append`, {
-        method: 'POST',
-        query: { valueInputOption: 'RAW', insertDataOption: 'INSERT_ROWS' },
-        body: { values: adds },
+      // values:append는 숨긴 A열을 건너뛰고 B열부터 적으므로, 항상 A열부터 채우는 appendCells를 씁니다
+      await this.batch([
+        {
+          appendCells: {
+            sheetId: await this.sheetId(table),
+            rows: adds.map((row) => ({
+              values: row.map((v) => ({
+                userEnteredValue: typeof v === 'number' ? { numberValue: v } : { stringValue: v },
+              })),
+            })),
+            fields: 'userEnteredValue',
+          },
+        },
+      ]);
+    }
+  }
+
+  private async batch(requests: unknown[]) {
+    await gapi(`${SHEETS}/${await this.id()}:batchUpdate`, { method: 'POST', body: { requests } });
+  }
+
+  private async sheetId(table: TableName): Promise<number> {
+    const meta = await gapi(`${SHEETS}/${await this.id()}`, { query: { fields: 'sheets.properties(sheetId,title)' } });
+    const sheet = meta.sheets.find((s: any) => s.properties.title === table);
+    if (!sheet) throw new Error(`구글 시트에 「${table}」 탭이 없습니다. 시트에서 Ctrl+Z로 되돌려 주세요.`);
+    return sheet.properties.sheetId;
+  }
+
+  /** 제목 줄의 굵은 글씨가 내역에까지 번진 것을 되돌림 */
+  private async unbold() {
+    const requests = [];
+    for (const t of ['내역', '고정지출'] as const) {
+      requests.push({
+        repeatCell: {
+          range: { sheetId: await this.sheetId(t), startRowIndex: 1 },
+          cell: { userEnteredFormat: { textFormat: { bold: false } } },
+          fields: 'userEnteredFormat.textFormat.bold',
+        },
       });
     }
+    await this.batch(requests);
   }
 
   async remove(table: TableName, key: string) {
     const rows = (await this.keys(table)).flatMap((k, i) => (k === key ? [i + 1] : []));
     if (!rows.length) return;
-    const id = await this.id();
-    const meta = await gapi(`${SHEETS}/${id}`, { query: { fields: 'sheets.properties(sheetId,title)' } });
-    const sheetId = meta.sheets.find((s: any) => s.properties.title === table).properties.sheetId;
-    await gapi(`${SHEETS}/${id}:batchUpdate`, {
-      method: 'POST',
-      body: {
-        // 아래쪽 행부터 지워야 위 행 번호가 밀리지 않습니다
-        requests: rows.reverse().map((r) => ({
-          deleteDimension: { range: { sheetId, dimension: 'ROWS', startIndex: r, endIndex: r + 1 } },
-        })),
-      },
-    });
+    const sheetId = await this.sheetId(table);
+    // 아래쪽 행부터 지워야 위 행 번호가 밀리지 않습니다
+    await this.batch(
+      rows.reverse().map((r) => ({
+        deleteDimension: { range: { sheetId, dimension: 'ROWS', startIndex: r, endIndex: r + 1 } },
+      })),
+    );
   }
 }

@@ -26,6 +26,7 @@ export async function gapi<T = any>(address: string, opts: Opts = {}): Promise<T
   for (const [k, v] of Object.entries(opts.query ?? {})) for (const x of [v ?? []].flat()) url.searchParams.append(k, x);
   const res = await fetch(url, {
     method: opts.method ?? 'GET',
+    cache: 'no-store', // 항상 최신 내용을 읽기
     headers: {
       Authorization: `Bearer ${token}`,
       ...(opts.body !== undefined ? { 'Content-Type': 'application/json' } : {}),

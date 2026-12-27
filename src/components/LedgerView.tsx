@@ -64,6 +64,23 @@ export default function LedgerView({ google, ready, rev, onGrant, onToast, onErr
     if (ready) load();
   }, [ready, rev, load]);
 
+  // 시트나 다른 기기에서 고치고 이 화면으로 돌아오면 다시 읽기
+  useEffect(() => {
+    if (!ready) return;
+    let last = Date.now();
+    const refresh = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - last < 3_000) return;
+      last = Date.now();
+      load();
+    };
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [ready, load]);
+
   /** 저장 후 다시 읽기. 성공 여부를 돌려줌 */
   const act = async (fn: () => Promise<unknown>, ok?: string): Promise<boolean> => {
     setBusy(true);
@@ -158,6 +175,12 @@ export default function LedgerView({ google, ready, rev, onGrant, onToast, onErr
 
   return (
     <div className="ledger">
+      {!google && (
+        <p className="card warn ledger-local">
+          <span>⚠ 이 브라우저는 구글에 연결되지 않아, 가계부가 <b>이 브라우저에만</b> 저장되고 구글 시트 내용은 보이지 않아요.</span>
+          <button className="primary" onClick={onGrant}>구글 연결</button>
+        </p>
+      )}
       <form className="card ledger-add" onSubmit={add}>
         <input
           ref={itemRef}
@@ -194,8 +217,16 @@ export default function LedgerView({ google, ready, rev, onGrant, onToast, onErr
         <h2>{Number(month.slice(0, 4))}년 {Number(month.slice(5))}월</h2>
         <button aria-label="다음 달" onClick={() => setMonth(addMonths(month, 1))}>›</button>
         <span className="spacer" />
+        <button disabled={busy} onClick={() => act(async () => undefined)}>↻ 새로고침</button>
         {sheetUrl && <a href={sheetUrl} target="_blank" rel="noreferrer">구글 시트에서 보기 ↗</a>}
       </div>
+
+      {data.skipped.length > 0 && (
+        <p className="card warn ledger-skipped">
+          ⚠ 시트에 있는 {data.skipped.slice(0, 3).join(', ')}{data.skipped.length > 3 && ` 외 ${data.skipped.length - 3}건`}은(는)
+          날짜나 금액이 비어 있어 여기에 나오지 않아요. 시트에서 채운 뒤 새로고침을 눌러 주세요.
+        </p>
+      )}
 
       <div className="stats">
         <section className="card stat"><span>쓴 돈</span><b>{won(totalOut)}</b></section>

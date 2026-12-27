@@ -55,7 +55,7 @@ describe('금액 읽기', () => {
 
 describe('고정 지출', () => {
   const rent: Fixed = { id: 'r', item: '월세', amount: 500000, category: '주거·공과금', day: 31, lastMonth: '2026-10' };
-  const base = { entries: [], rules: {}, budget: 0 };
+  const base = { entries: [], rules: {}, budget: 0, skipped: [] };
 
   it('빠진 달을 채우고, 짧은 달은 말일로 맞춘다', () => {
     const r = dueFixed({ ...base, fixed: [rent] }, '2026-12-31');
@@ -85,9 +85,15 @@ it('시트에서 직접 고친 값도 읽는다', () => {
       ['a', '2026-12-03', '지출', '택시', 12000, '교통', ''],
       ['b', '날짜아님', '', 'x', 1, '', ''],
       [],
+      ['c', 46384, '', '스타벅스', 5000, '', ''], // 시트가 날짜로 인식한 칸
+      ['d', '', '', '날짜 없는 커피', 5000, '', ''],
     ],
     고정지출: [], 분류규칙: [], 설정: [['월예산', 1000000]],
   });
-  expect(d.entries).toEqual([{ id: 'a', date: '2026-12-03', item: '택시', amount: 12000, category: '교통', memo: '' }]);
+  expect(d.entries).toEqual([
+    { id: 'a', date: '2026-12-03', item: '택시', amount: 12000, category: '교통', memo: '' },
+    { id: 'c', date: '2026-12-28', item: '스타벅스', amount: 5000, category: '카페·간식', memo: '' },
+  ]);
+  expect(d.skipped).toEqual(['x', '날짜 없는 커피']);
   expect(d.budget).toBe(1000000);
 });

@@ -127,7 +127,7 @@ export class GoogleSheetTables implements TableBackend {
       query: {
         ranges: TABLE_NAMES.map((t) => `'${t}'!A2:${lastCol(t)}`),
         valueRenderOption: 'UNFORMATTED_VALUE',
-        dateTimeRenderOption: 'FORMATTED_STRING',
+        dateTimeRenderOption: 'SERIAL_NUMBER', // 시트의 날짜 표시 형식과 상관없이 읽기
       },
     });
     const out = Object.fromEntries(

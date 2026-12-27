@@ -158,6 +158,9 @@ button.link.detail { flex: none; color: var(--primary); }
 .ledger-month { display: flex; align-items: center; gap: 8px; }
 .ledger-month h2 { margin: 0; font-size: 18px; min-width: 120px; text-align: center; }
 .ledger-month a { color: var(--primary); font-size: 14px; }
+.ledger-local { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; }
+.ledger-local button { flex: none; }
+.ledger-skipped { font-size: 14px; }
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
 .stat { display: flex; flex-direction: column; gap: 4px; }
 .stat > span { font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; }

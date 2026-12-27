@@ -222,7 +222,11 @@ export default function App() {
           google={settings.mode === 'google'}
           ready={settings.mode === 'local' || (!authNeeded && hasLedgerScope())}
           rev={rev}
-          onGrant={reconnect}
+          onGrant={() => {
+            if (settings.mode === 'google') reconnect();
+            else if (settings.googleClientId) connect(settings);
+            else setSettingsOpen(true);
+          }}
           onToast={toast}
           onError={handleError}
         />

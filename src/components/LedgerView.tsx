@@ -37,6 +37,7 @@ export default function LedgerView({ google, ready, rev, onGrant, onToast, onErr
   const [data, setData] = useState<LedgerData | null>(null);
   const [failed, setFailed] = useState(false);
   const [sheetUrl, setSheetUrl] = useState('');
+  const [changed, setChanged] = useState<string[]>([]);
   const [month, setMonth] = useState(() => todayStr().slice(0, 7));
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<Entry | null>(null);
@@ -53,7 +54,10 @@ export default function LedgerView({ google, ready, rev, onGrant, onToast, onErr
     setFailed(false);
     try {
       setData(await store.load());
-      if (tables instanceof GoogleSheetTables) setSheetUrl(await tables.url());
+      if (tables instanceof GoogleSheetTables) {
+        setSheetUrl(await tables.url());
+        setChanged(tables.changedTables);
+      }
     } catch (e) {
       setFailed(true);
       onError(e);
@@ -162,6 +166,7 @@ export default function LedgerView({ google, ready, rev, onGrant, onToast, onErr
   const active = byCat.some(([c]) => c === filter) ? filter : null;
   const listed = inMonth.filter((e) => !active || e.category === active).reverse().sort((a, b) => b.date.localeCompare(a.date));
   const days = [...new Set(listed.map((e) => e.date))];
+  const latest = data.entries.reduce((m, e) => (e.date > m ? e.date : m), '').slice(0, 7);
   const left = data.budget - totalOut;
   const usedPct = data.budget ? Math.round((totalOut / data.budget) * 100) : 0;
 
@@ -216,10 +221,26 @@ export default function LedgerView({ google, ready, rev, onGrant, onToast, onErr
         <button aria-label="이전 달" onClick={() => setMonth(addMonths(month, -1))}>‹</button>
         <h2>{Number(month.slice(0, 4))}년 {Number(month.slice(5))}월</h2>
         <button aria-label="다음 달" onClick={() => setMonth(addMonths(month, 1))}>›</button>
-        <span className="spacer" />
-        <button disabled={busy} onClick={() => act(async () => undefined)}>↻ 새로고침</button>
-        {sheetUrl && <a href={sheetUrl} target="_blank" rel="noreferrer">구글 시트에서 보기 ↗</a>}
+        <span className="ledger-tools">
+          <button disabled={busy} onClick={() => act(async () => undefined)}>↻ 새로고침</button>
+          {sheetUrl && <a href={sheetUrl} target="_blank" rel="noreferrer">구글 시트 ↗</a>}
+        </span>
       </div>
+
+      <p className="ledger-status">
+        {google ? '구글 시트' : '이 브라우저'}에서 총 {data.entries.length}건 읽음 · 이 달 {inMonth.length}건
+        {inMonth.length === 0 && latest && latest !== month && (
+          <button className="link" onClick={() => setMonth(latest)}>
+            가장 최근 내역은 {Number(latest.slice(0, 4))}년 {Number(latest.slice(5))}월에 있어요 →
+          </button>
+        )}
+      </p>
+      {changed.length > 0 && (
+        <p className="card warn ledger-skipped">
+          ⚠ 구글 시트 「{changed.join('」, 「')}」의 맨 윗줄(제목)이나 열 순서가 바뀌어 제대로 읽지 못할 수 있어요.
+          시트에서 Ctrl+Z로 되돌려 주세요.
+        </p>
+      )}
 
       {data.skipped.length > 0 && (
         <p className="card warn ledger-skipped">

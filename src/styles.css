@@ -16,6 +16,7 @@
 }
 
 * { box-sizing: border-box; }
+body { word-break: keep-all; overflow-wrap: break-word; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 html, body, #root { margin: 0; height: 100%; }
 
 button {
@@ -25,7 +26,9 @@ button {
   border-radius: 8px;
   padding: 6px 12px;
   cursor: pointer;
+  white-space: nowrap;
 }
+button.link, button.bar, button.entry { white-space: normal; }
 button:hover { background: #f3f4f6; }
 button:disabled { opacity: .55; cursor: default; }
 button.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
@@ -155,9 +158,12 @@ button.link.detail { flex: none; color: var(--primary); }
 .ledger-add .amount { width: 150px; }
 .ledger-preview { flex-basis: 100%; display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
 .ledger-preview b { color: var(--text); }
-.ledger-month { display: flex; align-items: center; gap: 8px; }
-.ledger-month h2 { margin: 0; font-size: 18px; min-width: 120px; text-align: center; }
-.ledger-month a { color: var(--primary); font-size: 14px; }
+.ledger-month { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ledger-month h2 { margin: 0; font-size: 18px; min-width: 120px; text-align: center; white-space: nowrap; }
+.ledger-tools { display: flex; gap: 8px; margin-left: auto; }
+.ledger-tools button, .ledger-tools a { font-size: 14px; line-height: 20px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--text); text-decoration: none; white-space: nowrap; }
+.ledger-status { font-size: 13px; color: var(--muted); }
+.ledger-status .link { color: var(--primary); margin-left: 6px; }
 .ledger-local { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; }
 .ledger-local button { flex: none; }
 .ledger-skipped { font-size: 14px; }
@@ -207,6 +213,10 @@ button.link.detail { flex: none; color: var(--primary); }
   .ledger > * { margin-bottom: 8px; }
   .ledger-add .grow { flex-basis: 100%; }
   .ledger-add .amount { flex: 1; width: auto; min-width: 0; }
+  .ledger-tools button, .ledger-tools a { font-size: 13px; padding: 6px 9px; }
+  .ledger-month h2 { font-size: 16px; min-width: 0; }
+  .ledger-month { gap: 6px; }
+  .ledger-local { flex-direction: column; align-items: stretch; }
   .stats { grid-template-columns: 1fr 1fr; gap: 8px; }
   .stats .budget { grid-column: 1 / -1; }
   .stat b { font-size: 19px; }

@@ -65,10 +65,34 @@ export class LocalTables implements TableBackend {
 const SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets';
 const DRIVE = 'https://www.googleapis.com/drive/v3/files';
 const FILE_NAME = '개인 비서 가계부';
+/** 내용을 옮기고 더는 쓰지 않는 파일 이름 앞에 붙임 */
+const MERGED = '(합쳐짐)';
 const lastCol = (t: TableName) => String.fromCharCode(64 + TABLES[t].length);
 
 export class GoogleSheetTables implements TableBackend {
-  private file: Promise<string> | null = null;
+  private file: Promise<string> | null;
+  /** 제목 줄이 원래와 달라진 표 (열을 옮기거나 지운 경우) */
+  changedTables: TableName[] = [];
+
+  constructor(fileId?: string) {
+    this.file = fileId ? Promise.resolve(fileId) : null;
+  }
+
+  /**
+   * 기기마다 파일이 따로 만들어졌다면 가장 오래된 파일로 내역을 모읍니다.
+   * 나머지는 지우지 않고 이름 앞에 '(합쳐짐)'만 붙입니다.
+   */
+  private async mergeInto(mainId: string, others: { id: string; name: string }[]) {
+    const main = new GoogleSheetTables(mainId);
+    for (const f of others) {
+      const rows = await new GoogleSheetTables(f.id).readAll();
+      for (const t of TABLE_NAMES) {
+        const have = new Set(await main.keys(t));
+        await main.upsert(t, rows[t].filter((r) => r[0] && !have.has(String(r[0]))));
+      }
+      await gapi(`${DRIVE}/${f.id}`, { method: 'PATCH', body: { name: `${MERGED} ${f.name}` } });
+    }
+  }
 
   /** drive.file 권한으로는 '이 앱이 만든 파일'만 보이므로, 사용자가 이름을 바꿔도 찾을 수 있습니다. */
   private async findOrCreate(): Promise<string> {
@@ -76,10 +100,14 @@ export class GoogleSheetTables implements TableBackend {
       query: {
         q: "mimeType='application/vnd.google-apps.spreadsheet' and trashed=false",
         orderBy: 'createdTime',
-        fields: 'files(id)',
+        fields: 'files(id,name)',
       },
     });
-    if (found.files?.length) return found.files[0].id;
+    const files = ((found.files ?? []) as { id: string; name: string }[]).filter((f) => !f.name.startsWith(MERGED));
+    if (files.length) {
+      if (files.length > 1) await this.mergeInto(files[0].id, files.slice(1));
+      return files[0].id;
+    }
     const created = await gapi(SHEETS, {
       method: 'POST',
       body: {
@@ -125,14 +153,18 @@ export class GoogleSheetTables implements TableBackend {
   async readAll(): Promise<AllRows> {
     const res = await this.values(':batchGet', {
       query: {
-        ranges: TABLE_NAMES.map((t) => `'${t}'!A2:${lastCol(t)}`),
+        ranges: TABLE_NAMES.map((t) => `'${t}'!A1:${lastCol(t)}`),
         valueRenderOption: 'UNFORMATTED_VALUE',
         dateTimeRenderOption: 'SERIAL_NUMBER', // 시트의 날짜 표시 형식과 상관없이 읽기
       },
     });
     const out = Object.fromEntries(
-      TABLE_NAMES.map((t, i) => [t, (res.valueRanges[i].values ?? []) as Row[]]),
+      TABLE_NAMES.map((t, i) => [t, ((res.valueRanges[i].values ?? []) as Row[]).slice(1)]),
     ) as AllRows;
+    this.changedTables = TABLE_NAMES.filter((t, i) => {
+      const head = (res.valueRanges[i].values?.[0] ?? []) as Row;
+      return TABLES[t].some((h, c) => head[c] !== h);
+    });
 
     // 시트에 직접 적은 행은 숨겨진 id가 비어 있으므로 채워 줍니다 (앱에서 수정·삭제할 수 있도록)
     const fill: { range: string; values: Row[] }[] = [];

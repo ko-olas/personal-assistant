@@ -10,12 +10,16 @@ declare global {
   }
 }
 
-export const SCOPE = 'https://www.googleapis.com/auth/calendar';
+/** 가계부용: 이 앱이 만든 파일만 접근 (드라이브의 다른 파일은 볼 수 없음) */
+const LEDGER_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+export const SCOPE = `https://www.googleapis.com/auth/calendar ${LEDGER_SCOPE}`;
 const TOKEN_KEY = 'pa.google.token.v1';
 
 interface StoredToken {
   access_token: string;
   expires_at: number;
+  /** 사용자가 실제로 허용한 권한 */
+  scope?: string;
 }
 
 export class AuthError extends Error {
@@ -45,14 +49,22 @@ function loadGis(): Promise<void> {
   return gisPromise;
 }
 
-export function getToken(): string | null {
+function validToken(): StoredToken | null {
   try {
     const t: StoredToken = JSON.parse(localStorage.getItem(TOKEN_KEY) || 'null');
-    if (t && t.expires_at > Date.now() + 60_000) return t.access_token;
+    if (t && t.expires_at > Date.now() + 60_000) return t;
   } catch {
     /* ignore */
   }
   return null;
+}
+
+export function getToken(): string | null {
+  return validToken()?.access_token ?? null;
+}
+
+export function hasLedgerScope(): boolean {
+  return !!validToken()?.scope?.split(' ').includes(LEDGER_SCOPE);
 }
 
 export function clearToken(): void {
@@ -75,6 +87,7 @@ export async function signIn(clientId: string): Promise<string> {
         const t: StoredToken = {
           access_token: resp.access_token,
           expires_at: Date.now() + Number(resp.expires_in || 3600) * 1000,
+          scope: resp.scope,
         };
         localStorage.setItem(TOKEN_KEY, JSON.stringify(t));
         resolve(t.access_token);

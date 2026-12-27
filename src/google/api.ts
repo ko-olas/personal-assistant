@@ -6,14 +6,24 @@ const BASE = 'https://www.googleapis.com/calendar/v3';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type GEvent = any;
 
-export async function gfetch<T = any>(
-  path: string,
-  opts: { method?: string; body?: unknown; query?: Record<string, string | undefined> } = {},
-): Promise<T> {
+interface Opts {
+  method?: string;
+  body?: unknown;
+  /** 배열이면 같은 이름으로 여러 번 붙입니다 */
+  query?: Record<string, string | string[] | undefined>;
+}
+
+/** 캘린더 API */
+export function gfetch<T = any>(path: string, opts: Opts = {}): Promise<T> {
+  return gapi(BASE + path, opts);
+}
+
+/** 구글 API 공통 호출 */
+export async function gapi<T = any>(address: string, opts: Opts = {}): Promise<T> {
   const token = getToken();
   if (!token) throw new AuthError();
-  const url = new URL(BASE + path);
-  for (const [k, v] of Object.entries(opts.query ?? {})) if (v !== undefined) url.searchParams.set(k, v);
+  const url = new URL(address);
+  for (const [k, v] of Object.entries(opts.query ?? {})) for (const x of [v ?? []].flat()) url.searchParams.append(k, x);
   const res = await fetch(url, {
     method: opts.method ?? 'GET',
     headers: {
@@ -30,11 +40,16 @@ export async function gfetch<T = any>(
   if (!res.ok) {
     let msg = `${res.status}`;
     try {
-      msg = (await res.json()).error?.message ?? msg;
+      const err = (await res.json()).error;
+      msg = err?.message ?? msg;
+      if (JSON.stringify(err).includes('SERVICE_DISABLED')) {
+        const name = url.hostname.startsWith('sheets') ? 'Google Sheets API' : url.pathname.startsWith('/drive') ? 'Google Drive API' : 'Google Calendar API';
+        msg = `구글 콘솔에서 ${name}를 '사용'으로 켜 주세요. 방금 켰다면 몇 분 뒤 다시 시도하세요.`;
+      }
     } catch {
       /* ignore */
     }
-    throw new Error(`구글 캘린더 오류: ${msg}`);
+    throw new Error(`구글 오류: ${msg}`);
   }
   return res.json();
 }

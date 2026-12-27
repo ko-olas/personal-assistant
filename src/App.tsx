@@ -2,13 +2,17 @@ import { useCallback, useMemo, useState } from 'react';
 import type { Item, ItemInput, ItemType, Scope } from './types';
 import { loadSettings, saveSettings, type Settings } from './settings';
 import { createStore, GoogleStore, LocalStore } from './store';
-import { AuthError, getToken, signIn, signOut } from './google/auth';
+import { AuthError, getToken, hasLedgerScope, signIn, signOut } from './google/auth';
 import { ensureCalendar } from './google/api';
 import { addDays, startOfDay, toDateStr, toLocalIso } from './lib/date';
-import { newDraft } from './lib/draft';
+import { defaultAllDayReminders, newDraft } from './lib/draft';
+import { copyTables } from './ledger/ledger';
+import { GoogleSheetTables, LocalTables } from './ledger/tables';
 import { useNotifier } from './notify/notifier';
 import CalendarView from './components/CalendarView';
 import Sidebar from './components/Sidebar';
+import QuickAdd from './components/QuickAdd';
+import LedgerView from './components/LedgerView';
 import ItemEditor from './components/ItemEditor';
 import SettingsDialog from './components/SettingsDialog';
 
@@ -16,6 +20,9 @@ interface EditorState {
   original?: Item;
   draft: ItemInput;
 }
+
+/** 폰에서는 세 탭, PC에서는 '오늘'과 '캘린더'가 한 화면 */
+type View = 'today' | 'calendar' | 'ledger';
 
 interface Toast {
   id: number;
@@ -33,6 +40,7 @@ export default function App() {
   const store = useMemo(() => createStore(settings), [settings.mode, settings.calendarId]); // eslint-disable-line react-hooks/exhaustive-deps
   const [rev, setRev] = useState(0);
   const [editor, setEditor] = useState<EditorState | null>(null);
+  const [view, setView] = useState<View>('today');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [authNeeded, setAuthNeeded] = useState(() => settings.mode === 'google' && !getToken());
@@ -99,17 +107,13 @@ export default function App() {
           allDay,
           start: allDay ? toDateStr(start) : toLocalIso(start),
           end: allDay ? toDateStr(end) : toLocalIso(end),
-          reminders: allDay === item.allDay ? item.reminders : allDay ? [] : [settings.defaultReminder],
+          reminders: allDay === item.allDay ? item.reminders : allDay ? defaultAllDayReminders(item.type) : [settings.defaultReminder],
         },
         'this',
       ),
     );
 
-  const quickAddTask = (title: string) =>
-    act(
-      () => store.create(newDraft('task', { start: new Date(), allDay: true, title, defaultReminder: settings.defaultReminder })),
-      `할 일 추가: ${title}`,
-    ).catch(() => undefined);
+  const quickAdd = (draft: ItemInput) => act(() => store.create(draft), `추가했습니다: ${draft.title}`);
 
   // ---- 구글 연결 ----
   const connect = async (s: Settings) => {
@@ -126,6 +130,7 @@ export default function App() {
       }
       applySettings({ ...s, mode: 'google', calendarId });
       setAuthNeeded(false);
+      await moveLedger();
       toast('구글 캘린더에 연결되었습니다');
     } catch (e) {
       handleError(e);
@@ -134,10 +139,25 @@ export default function App() {
     }
   };
 
+  /** 연결 전에 이 기기에만 적어 둔 가계부가 있으면 구글 시트로 옮기기 */
+  const moveLedger = async () => {
+    const local = new LocalTables();
+    const all = await local.readAll();
+    if (!hasLedgerScope() || !Object.values(all).some((rows) => rows.length)) return;
+    try {
+      const n = await copyTables(local, new GoogleSheetTables());
+      local.clearAll();
+      toast(`가계부 내역 ${n}건을 구글 시트로 옮겼습니다`);
+    } catch (e) {
+      handleError(e); // 실패하면 기기의 내역은 그대로 남습니다
+    }
+  };
+
   const reconnect = async () => {
     try {
       await signIn(settings.googleClientId);
       setAuthNeeded(false);
+      await moveLedger();
       bump();
     } catch (e) {
       handleError(e);
@@ -174,10 +194,21 @@ export default function App() {
           {settings.mode === 'google' ? (authNeeded ? '구글 재연결 필요' : '구글 캘린더 동기화') : '로컬 모드 (이 PC에만 저장)'}
         </span>
         <span className="spacer" />
-        <button className="primary" onClick={() => openNew('event')}>+ 일정</button>
-        <button className="task-btn" onClick={() => openNew('task')}>+ 할 일</button>
+        {view !== 'ledger' && (
+          <>
+            <button className="primary" onClick={() => openNew('event')}>+ 일정</button>
+            <button className="task-btn" onClick={() => openNew('task')}>+ 할 일</button>
+          </>
+        )}
         <button onClick={() => setSettingsOpen(true)} title="설정">⚙ 설정</button>
       </header>
+
+      <nav className="tabs">
+        <button className={`only-phone ${view === 'today' ? 'on' : ''}`} onClick={() => setView('today')}>☀ 오늘</button>
+        <button className={`only-phone ${view === 'calendar' ? 'on' : ''}`} onClick={() => setView('calendar')}>📅 캘린더</button>
+        <button className={`only-pc ${view !== 'ledger' ? 'on' : ''}`} onClick={() => setView('today')}>📅 일정</button>
+        <button className={view === 'ledger' ? 'on' : ''} onClick={() => setView('ledger')}>💰 가계부</button>
+      </nav>
 
       {authNeeded && (
         <div className="banner">
@@ -186,11 +217,31 @@ export default function App() {
         </div>
       )}
 
-      <main className="layout">
+      {view === 'ledger' && (
+        <LedgerView
+          google={settings.mode === 'google'}
+          ready={settings.mode === 'local' || (!authNeeded && hasLedgerScope())}
+          rev={rev}
+          onGrant={reconnect}
+          onToast={toast}
+          onError={handleError}
+        />
+      )}
+
+      {view !== 'ledger' && (
+        <QuickAdd
+          defaultReminder={settings.defaultReminder}
+          onAdd={quickAdd}
+          onDetail={(draft) => setEditor({ draft })}
+        />
+      )}
+
+      <main className={`layout view-${view}`}>
         <div className="calendar">
           <CalendarView
             store={store}
             rev={rev}
+            view={view}
             onOpen={openItem}
             onSelectRange={(s, e, allDay) => openNew('event', s, e, allDay)}
             onMove={move}
@@ -202,7 +253,6 @@ export default function App() {
           rev={rev}
           onOpen={openItem}
           onToggleDone={toggleDone}
-          onQuickAddTask={quickAddTask}
           onError={handleError}
         />
       </main>

@@ -9,6 +9,9 @@ import { TIME_ZONE, toLocalIso } from '../lib/date';
  * 갤럭시 기본 캘린더가 구글 계정을 동기화하므로 여기 저장한 일정·할 일과 알림이 폰에 그대로 나타납니다.
  */
 
+/** 폰 아침 브리핑(scripts/아침브리핑.gs)이 만드는 항목. 앱 화면에는 표시하지 않습니다. */
+const BRIEFING_PREFIX = '☀ 브리핑';
+
 const TASK_PREFIX = /^(☐|✔)\s*/;
 
 const FREQ_OF: Record<string, Repeat> = { DAILY: 'daily', WEEKLY: 'weekly', MONTHLY: 'monthly', YEARLY: 'yearly' };
@@ -116,7 +119,7 @@ export class GoogleStore implements Store {
       }),
     );
 
-    return sortItems(events.filter((e) => e.status !== 'cancelled').map((e) => this.toItem(e)));
+    return sortItems(events.filter((e) => e.status !== 'cancelled' && !e.summary?.startsWith(BRIEFING_PREFIX)).map((e) => this.toItem(e)));
   }
 
   async create(input: ItemInput): Promise<void> {

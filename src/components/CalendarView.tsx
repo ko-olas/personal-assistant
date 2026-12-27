@@ -13,6 +13,8 @@ import { colorHex, DEFAULT_EVENT_COLOR, DEFAULT_TASK_COLOR } from '../lib/colors
 interface Props {
   store: Store;
   rev: number;
+  /** 탭 전환으로 다시 보일 때 크기를 새로 계산하기 위한 값 */
+  view: string;
   onOpen: (item: Item) => void;
   onSelectRange: (start: Date, end: Date, allDay: boolean) => void;
   onMove: (item: Item, start: Date, end: Date, allDay: boolean) => Promise<void>;
@@ -34,9 +36,7 @@ function toEvent(item: Item): EventInput {
   };
 }
 
-const isNarrow = () => window.matchMedia('(max-width: 760px)').matches;
-
-export default function CalendarView({ store, rev, onOpen, onSelectRange, onMove, onError }: Props) {
+export default function CalendarView({ store, rev, view, onOpen, onSelectRange, onMove, onError }: Props) {
   const ref = useRef<FullCalendar>(null);
 
   const fetchEvents = useCallback(
@@ -56,6 +56,10 @@ export default function CalendarView({ store, rev, onOpen, onSelectRange, onMove
     ref.current?.getApi().refetchEvents();
   }, [rev]);
 
+  useEffect(() => {
+    ref.current?.getApi().updateSize();
+  }, [view]);
+
   const handleChange = async (arg: EventChangeArg) => {
     const item: Item = arg.event.extendedProps.item;
     const start = arg.event.start!;
@@ -72,7 +76,7 @@ export default function CalendarView({ store, rev, onOpen, onSelectRange, onMove
       ref={ref}
       plugins={[dayGridPlugin, timeGridPlugin, listPlugin, interactionPlugin]}
       locale={koLocale}
-      initialView={isNarrow() ? 'listWeek' : 'dayGridMonth'}
+      initialView="dayGridMonth"
       headerToolbar={{
         left: 'prev,next today',
         center: 'title',
@@ -85,7 +89,9 @@ export default function CalendarView({ store, rev, onOpen, onSelectRange, onMove
       editable
       selectLongPressDelay={300}
       eventLongPressDelay={300}
-      dayMaxEvents={4}
+      dayMaxEvents={3}
+      fixedWeekCount={false}
+      eventDisplay="block"
       nowIndicator
       scrollTime="08:00:00"
       eventTimeFormat={{ hour: '2-digit', minute: '2-digit', hour12: false }}

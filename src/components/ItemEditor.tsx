@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Item, ItemInput, ItemType, Repeat, Scope } from '../types';
 import { addDays, addMinutes, parseLocal, reminderLabel, toDateStr, toLocalIso } from '../lib/date';
 import { COLORS } from '../lib/colors';
-import { ALLDAY_REMINDERS, TIMED_REMINDERS } from '../lib/draft';
+import { ALLDAY_REMINDERS, defaultAllDayReminders, TIMED_REMINDERS } from '../lib/draft';
 
 interface Props {
   /** 수정이면 원래 항목, 새로 만들기면 undefined */
@@ -97,7 +97,7 @@ export default function ItemEditor({ original, draft, defaultReminder, onSave, o
   const reminderOptions = f.allDay ? ALLDAY_REMINDERS : TIMED_REMINDERS;
 
   const toggleAllDay = (allDay: boolean) =>
-    setF((p) => ({ ...p, allDay, reminders: allDay ? [] : [defaultReminder] }));
+    setF((p) => ({ ...p, allDay, reminders: allDay ? defaultAllDayReminders(p.type) : [defaultReminder] }));
 
   const toggleReminder = (m: number) =>
     set('reminders', f.reminders.includes(m) ? f.reminders.filter((x) => x !== m) : [...f.reminders, m].slice(-5));

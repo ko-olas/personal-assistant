@@ -95,6 +95,7 @@ export default function SettingsDialog({ settings, connecting, onChange, onConne
         <section>
           <h3>데이터</h3>
           <button onClick={onExport}>앞뒤 1년 일정 내보내기 (JSON)</button>
+          <p className="help">앱 버전: {__BUILD_TIME__}</p>
         </section>
 
         <div className="actions">

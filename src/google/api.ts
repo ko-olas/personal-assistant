@@ -18,8 +18,21 @@ export function gfetch<T = any>(path: string, opts: Opts = {}): Promise<T> {
   return gapi(BASE + path, opts);
 }
 
+let pending = 0;
+/** 아직 끝나지 않은 구글 요청 수 */
+export const pendingRequests = () => pending;
+
 /** 구글 API 공통 호출 */
 export async function gapi<T = any>(address: string, opts: Opts = {}): Promise<T> {
+  pending++;
+  try {
+    return await request<T>(address, opts);
+  } finally {
+    pending--;
+  }
+}
+
+async function request<T = any>(address: string, opts: Opts = {}): Promise<T> {
   const token = getToken();
   if (!token) throw new AuthError();
   const url = new URL(address);

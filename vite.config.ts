@@ -7,6 +7,9 @@ const base = process.env.BASE_PATH ?? '/';
 
 export default defineConfig({
   base,
+  define: {
+    __BUILD_TIME__: JSON.stringify(new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Seoul' }).slice(0, 16)),
+  },
   server: { port: 5173, strictPort: true },
   build: { chunkSizeWarningLimit: 1000 },
   plugins: [

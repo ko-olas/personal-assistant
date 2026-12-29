@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Item, ItemInput, ItemType, Repeat, Scope } from '../types';
 import { addDays, addMinutes, parseLocal, reminderLabel, toDateStr, toLocalIso } from '../lib/date';
+import { useBackToClose } from '../lib/platform';
 import { COLORS } from '../lib/colors';
 import { ALLDAY_REMINDERS, defaultAllDayReminders, TIMED_REMINDERS } from '../lib/draft';
 
@@ -91,6 +92,7 @@ export default function ItemEditor({ original, draft, defaultReminder, onSave, o
   const [f, setF] = useState<Form>(() => toForm(draft));
   const [scope, setScope] = useState<Scope>('this');
   const [busy, setBusy] = useState(false);
+  useBackToClose(() => !busy && onClose()); // 저장 중에는 '취소' 버튼처럼 닫지 않음
   const isSeries = !!original?.seriesId;
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((p) => ({ ...p, [k]: v }));
 

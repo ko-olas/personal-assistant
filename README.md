@@ -10,6 +10,7 @@
 - 개발용 로컬 실행: `실행.bat` 더블클릭 → 브라우저에서 <http://localhost:5173> 이 열립니다.
 - 처음에는 **로컬 모드**(이 PC 브라우저에만 저장)로 바로 쓸 수 있습니다.
 - 구글 연결: [docs/구글-연결-가이드.md](docs/구글-연결-가이드.md)
+- 안드로이드 앱(시험판, 구글 연결 전): [설치](docs/앱-설치-가이드.md) · [서명 열쇠](docs/앱-서명열쇠-가이드.md) · [2단계 설계](docs/2단계-앱-구글로그인-설계.md)
 - 가계부·폰 아침 브리핑: [docs/가계부-브리핑-설정-가이드.md](docs/가계부-브리핑-설정-가이드.md)
 
 ## 현재 기능 (v0.2)
@@ -42,6 +43,7 @@ src/
   ledger/               가계부 — classify(자동 분류 낱말), tables(로컬/구글 시트), ledger(규칙)
   components/           화면 (CalendarView, Sidebar, QuickAdd, LedgerView, ItemEditor, SettingsDialog)
   lib/                  날짜·색상·기본값·한 줄 입력 해석(quickParse)
+android/                안드로이드 앱 껍데기 (Capacitor). 화면은 src/를 그대로 사용, 앱 전용 처리는 src/lib/platform.ts
 scripts/아침브리핑.gs    구글 Apps Script에 붙여넣어 쓰는 폰 브리핑
 tests/                  자동 테스트
 ```
@@ -55,6 +57,7 @@ tests/                  자동 테스트
 ```powershell
 npm run dev        # 개발 서버 (http://localhost:5173)
 npm run build      # 타입 검사 + 배포용 빌드 (dist/)
+npm run build:app  # 안드로이드 앱에 넣을 화면 빌드 (APK는 GitHub Actions에서 생성)
 npm run typecheck  # 타입 검사만
 npm test           # 자동 테스트
 ```

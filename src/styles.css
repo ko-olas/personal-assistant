@@ -197,6 +197,13 @@ button.link.detail { flex: none; color: var(--primary); }
 .fixed-form > input { flex: 1; min-width: 110px; }
 .fixed-form input[type=number] { width: 64px; }
 
+/* 안드로이드 앱(platform.ts가 html에 native를 붙임): 상태바·하단 바·카메라 구멍에 가리지 않게 */
+.native .app { padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.native .topbar { padding-top: calc(8px + env(safe-area-inset-top)); }
+.native .modal-backdrop { padding: calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left)); }
+.native .modal { max-height: 100%; }
+.native .toasts { right: calc(16px + env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom)); }
+
 /* 휴대폰 */
 @media (max-width: 760px) {
   .topbar { flex-wrap: wrap; padding: 8px 10px; }

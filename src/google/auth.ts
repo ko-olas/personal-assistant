@@ -3,6 +3,8 @@
  * 서버 없이 동작하며, 받은 접근 토큰은 약 1시간 유효합니다. 만료되면 '다시 연결' 버튼으로 갱신합니다.
  */
 
+import { APP_GOOGLE_NOTICE, isApp } from '../lib/platform';
+
 /* eslint-disable @typescript-eslint/no-explicit-any */
 declare global {
   interface Window {
@@ -73,6 +75,7 @@ export function clearToken(): void {
 
 /** 버튼 클릭 등 사용자 동작 안에서 호출해야 팝업이 차단되지 않습니다. */
 export async function signIn(clientId: string): Promise<string> {
+  if (isApp()) throw new Error(APP_GOOGLE_NOTICE);
   if (!clientId) throw new Error('설정에서 구글 OAuth 클라이언트 ID를 먼저 입력하세요.');
   await loadGis();
   return new Promise((resolve, reject) => {

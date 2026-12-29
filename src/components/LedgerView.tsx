@@ -5,6 +5,7 @@ import {
 import { classify, EXPENSE_CATEGORIES, INCOME_CATEGORIES, isIncome, normalize, parseAmount, splitLine } from '../ledger/classify';
 import { GoogleSheetTables, LocalTables } from '../ledger/tables';
 import { koreanDate, parseLocal, toDateStr } from '../lib/date';
+import { APP_GOOGLE_NOTICE, isApp, useBackToClose } from '../lib/platform';
 
 interface Props {
   google: boolean;
@@ -180,7 +181,12 @@ export default function LedgerView({ google, ready, rev, onGrant, onToast, onErr
 
   return (
     <div className="ledger">
-      {!google && (
+      {!google && isApp() && (
+        <p className="card warn ledger-local">
+          <span>⚠ 가계부가 <b>이 폰에만</b> 저장되고 구글 시트 내용은 보이지 않아요. {APP_GOOGLE_NOTICE}</span>
+        </p>
+      )}
+      {!google && !isApp() && (
         <p className="card warn ledger-local">
           <span>⚠ 이 브라우저는 구글에 연결되지 않아, 가계부가 <b>이 브라우저에만</b> 저장되고 구글 시트 내용은 보이지 않아요.</span>
           <button className="primary" onClick={onGrant}>구글 연결</button>
@@ -228,7 +234,7 @@ export default function LedgerView({ google, ready, rev, onGrant, onToast, onErr
       </div>
 
       <p className="ledger-status">
-        {google ? '구글 시트' : '이 브라우저'}에서 총 {data.entries.length}건 읽음 · 이 달 {inMonth.length}건
+        {google ? '구글 시트' : isApp() ? '이 폰' : '이 브라우저'}에서 총 {data.entries.length}건 읽음 · 이 달 {inMonth.length}건
         {inMonth.length === 0 && latest && latest !== month && (
           <button className="link" onClick={() => setMonth(latest)}>
             가장 최근 내역은 {Number(latest.slice(0, 4))}년 {Number(latest.slice(5))}월에 있어요 →
@@ -366,6 +372,7 @@ function EntryDialog({ entry, busy, onSave, onDelete, onClose }: {
   const [e, setE] = useState(entry);
   const [amount, setAmount] = useState(String(entry.amount));
   const n = parseAmount(amount);
+  useBackToClose(() => !busy && onClose());
   return (
     <div className="modal-backdrop" onMouseDown={(ev) => ev.target === ev.currentTarget && onClose()}>
       <form

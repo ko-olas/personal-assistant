@@ -6,6 +6,7 @@ import { AuthError, getToken, hasLedgerScope, signIn, signOut } from './google/a
 import { ensureCalendar } from './google/api';
 import { addDays, startOfDay, toDateStr, toLocalIso } from './lib/date';
 import { defaultAllDayReminders, newDraft } from './lib/draft';
+import { deviceName } from './lib/platform';
 import { copyTables } from './ledger/ledger';
 import { GoogleSheetTables, LocalTables } from './ledger/tables';
 import { useNotifier } from './notify/notifier';
@@ -123,7 +124,7 @@ export default function App() {
       const calendarId = await ensureCalendar(s.calendarName, s.calendarId);
       const local = new LocalStore();
       const records = local.exportRecords();
-      if (records.length && confirm(`이 PC에만 저장된 ${records.length}개 항목을 구글 캘린더로 옮길까요?`)) {
+      if (records.length && confirm(`이 ${deviceName()}에만 저장된 ${records.length}개 항목을 구글 캘린더로 옮길까요?`)) {
         const g = new GoogleStore(calendarId);
         for (const { id: _id, exdates: _ex, ...input } of records) await g.create(input);
         local.clearAll();
@@ -191,7 +192,7 @@ export default function App() {
       <header className="topbar">
         <h1>🗓 개인 일정 비서</h1>
         <span className={`badge ${settings.mode === 'google' ? (authNeeded ? 'warn' : 'ok') : ''}`}>
-          {settings.mode === 'google' ? (authNeeded ? '구글 재연결 필요' : '구글 캘린더 동기화') : '로컬 모드 (이 PC에만 저장)'}
+          {settings.mode === 'google' ? (authNeeded ? '구글 재연결 필요' : '구글 캘린더 동기화') : `로컬 모드 (이 ${deviceName()}에만 저장)`}
         </span>
         <span className="spacer" />
         {view !== 'ledger' && (

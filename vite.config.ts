@@ -5,8 +5,9 @@ import { VitePWA } from 'vite-plugin-pwa';
 // GitHub Pages 등 하위 경로에 배포할 때는 BASE_PATH 환경변수로 경로를 지정합니다. (예: /my-assistant/)
 const base = process.env.BASE_PATH ?? '/';
 
-export default defineConfig({
-  base,
+// 안드로이드 앱용 빌드(npm run build:app)는 --mode app: 주소는 항상 '/', 서비스 워커 없음
+export default defineConfig(({ mode }) => ({
+  base: mode === 'app' ? '/' : base,
   define: {
     __BUILD_TIME__: JSON.stringify(new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Seoul' }).slice(0, 16)),
   },
@@ -15,6 +16,7 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
+      disable: mode === 'app',
       registerType: 'autoUpdate',
       includeAssets: ['icons/*.png'],
       manifest: {
@@ -36,4 +38,4 @@ export default defineConfig({
       devOptions: { enabled: true, type: 'module' },
     }),
   ],
-});
+}));

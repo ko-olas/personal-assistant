@@ -1,4 +1,5 @@
 import { pendingRequests } from '../google/api';
+import { isApp } from './platform';
 
 const CHECK_EVERY = 60_000;
 
@@ -14,6 +15,7 @@ export function isIdle(doc: Document = document): boolean {
  * 휴대폰에서는 앱이 며칠씩 살아 있어, 이렇게 하지 않으면 예전 코드가 계속 저장을 합니다.
  */
 export function startAutoUpdate() {
+  if (isApp()) return; // 앱은 웹 파일이 앱 안에 들어 있어 새 앱을 설치해야 바뀝니다
   const sw = navigator.serviceWorker;
   if (!sw) return;
 

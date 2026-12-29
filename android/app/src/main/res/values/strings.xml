@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">일정 비서</string>
+    <string name="title_activity_main">일정 비서</string>
+    <string name="package_name">io.github.koolas.assistant</string>
+    <string name="custom_url_scheme">io.github.koolas.assistant</string>
+</resources>

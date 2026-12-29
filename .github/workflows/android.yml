@@ -1,0 +1,171 @@
+# 안드로이드 앱(APK)을 만들어 GitHub의 Releases에 올립니다. 웹 배포(deploy.yml)와는 별개입니다.
+# 실행: GitHub 저장소 → Actions → "Android 앱 만들기" → Run workflow
+#
+# 열쇠를 만들고 등록하는 순서: docs/앱-서명열쇠-가이드.md (열쇠 이름(alias)은 assistant)
+# 미리 등록해야 하는 값 (저장소 Settings → Secrets and variables → Actions)
+#   Secret    ANDROID_KEYSTORE_BASE64    서명 열쇠 파일(PKCS12)을 base64 글자로 바꾼 것
+#   Secret    ANDROID_KEYSTORE_PASSWORD  열쇠 비밀번호
+#   Variable  ANDROID_CERT_SHA256        열쇠의 SHA-256 지문 (비밀 아님. 다른 열쇠로 바뀌면 멈추기 위한 확인용)
+#
+# 주의: 이 파일의 이름을 바꾸면 실행 번호(run_number)가 1로 돌아가 앱 버전 번호가 작아집니다.
+name: Android 앱 만들기
+
+# 수동 실행만 받습니다. pull_request 계열을 넣지 않아 외부 PR로는 실행되지 않고 비밀값도 쓰이지 않습니다.
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  APP_ID: io.github.koolas.assistant
+  KEY_ALIAS: assistant
+  VERSION_CODE: ${{ github.run_number }}
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: 준비물 확인
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          EXPECTED_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          missing=""
+          [ -n "$KEYSTORE_BASE64" ] || missing="$missing ANDROID_KEYSTORE_BASE64(Secret)"
+          [ -n "$KEYSTORE_PASSWORD" ] || missing="$missing ANDROID_KEYSTORE_PASSWORD(Secret)"
+          [ -n "$EXPECTED_SHA256" ] || missing="$missing ANDROID_CERT_SHA256(Variable)"
+          if [ -n "$missing" ]; then
+            echo "::error title=서명 열쇠가 준비되지 않았습니다::등록되지 않은 값:$missing. 다른 열쇠로 서명하면 폰에서 업데이트가 안 되므로 앱을 만들지 않고 멈췄습니다."
+            exit 1
+          fi
+          last=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq '.[].tag_name' | sed -n 's/^app-v\([0-9][0-9]*\)$/\1/p' | sort -n | tail -n 1)
+          if [ -n "$last" ] && [ "$VERSION_CODE" -le "$last" ]; then
+            echo "::error title=버전 번호가 늘지 않았습니다::이번 번호 $VERSION_CODE, 이미 올린 번호 $last. 예전 실행을 다시 돌렸다면 Run workflow로 새로 실행하세요."
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24 # Capacitor 9 CLI가 24 이상을 요구
+          package-manager-cache: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21 # Capacitor 9 안드로이드 라이브러리가 Java 21로 컴파일됨
+
+      # 외부 패키지가 실행되는 단계에는 서명 비밀값을 주지 않습니다.
+      - run: npm ci
+      - run: npm test
+      - run: npm run build:app
+
+      - name: 서명 열쇠 복원과 지문 확인
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          EXPECTED_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
+        run: |
+          umask 077
+          keystore="$RUNNER_TEMP/release.p12"
+          if ! printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$keystore" 2>/dev/null; then
+            echo "::error title=열쇠 파일을 복원하지 못했습니다::ANDROID_KEYSTORE_BASE64 값이 잘렸거나 잘못되었습니다. 백업한 열쇠로 다시 등록하세요."
+            exit 1
+          fi
+          if ! keytool -exportcert -keystore "$keystore" -storetype PKCS12 -storepass:env KEYSTORE_PASSWORD -alias "$KEY_ALIAS" -file "$RUNNER_TEMP/cert.der" >/dev/null 2>&1; then
+            echo "::error title=열쇠를 열지 못했습니다::ANDROID_KEYSTORE_PASSWORD가 틀렸거나 열쇠 안의 이름(alias)이 $KEY_ALIAS 가 아닙니다."
+            exit 1
+          fi
+          actual=$(sha256sum "$RUNNER_TEMP/cert.der" | cut -d ' ' -f 1)
+          expected=$(printf '%s' "$EXPECTED_SHA256" | tr -d ': \r\n' | tr 'A-F' 'a-f')
+          if [ "$actual" != "$expected" ]; then
+            echo "::error title=지난번과 다른 열쇠입니다::등록된 열쇠의 지문이 ANDROID_CERT_SHA256과 다릅니다. 이대로 만들면 폰에서 업데이트가 안 되므로 멈췄습니다."
+            exit 1
+          fi
+
+      - name: 서명한 APK 만들기
+        env:
+          ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/release.p12
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ env.KEY_ALIAS }}
+          # PKCS12 열쇠는 파일 비밀번호와 열쇠 비밀번호가 같습니다.
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          VERSION_NAME="$(node -p "require('./package.json').version").$VERSION_CODE"
+          export VERSION_NAME
+          cd android
+          # 윈도우에서 커밋하면 실행 권한이 빠질 수 있어 bash로 직접 실행합니다.
+          bash ./gradlew --no-daemon :app:assembleRelease
+
+      - name: 열쇠 임시 파일 지우기
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.p12"
+
+      - name: 완성된 APK 검사
+        env:
+          EXPECTED_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
+        run: |
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          if [ ! -f "$apk" ]; then
+            echo "::error title=서명된 APK가 없습니다::android/app/build.gradle의 서명 설정이 적용되지 않았을 수 있습니다."
+            exit 1
+          fi
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
+          signer=$("$tools/apksigner" verify --print-certs "$apk")
+          expected=$(printf '%s' "$EXPECTED_SHA256" | tr -d ': \r\n' | tr 'A-F' 'a-f')
+          if ! grep -qi "certificate SHA-256 digest: $expected" <<< "$signer"; then
+            echo "::error title=APK 서명이 다릅니다::완성된 APK가 등록한 열쇠로 서명되지 않았습니다."
+            exit 1
+          fi
+          info=$("$tools/aapt2" dump badging "$apk")
+          if ! grep -q "^package: name='$APP_ID' versionCode='$VERSION_CODE' " <<< "$info"; then
+            echo "::error title=앱 이름표나 버전이 다릅니다::android/app/build.gradle이 appId $APP_ID 와 VERSION_CODE $VERSION_CODE 를 쓰는지 확인하세요."
+            exit 1
+          fi
+          mkdir out
+          cp "$apk" out/personal-assistant.apk
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: apk
+          path: out/personal-assistant.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  # 쓰기 권한은 이 작업에만 주고, 여기에는 서명 비밀값이 없습니다.
+  release:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: apk
+      - name: Releases에 올리기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "app-v$VERSION_CODE" personal-assistant.apk \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "일정 비서 앱 $VERSION_CODE" \
+            --notes "갤럭시 폰에서 아래 personal-assistant.apk를 눌러 받으세요. 기존 앱을 지우지 말고 그 위에 설치하면 됩니다. 아직 시험판이라 구글 연결과 폰 알림이 없고, 앱에 적은 내용은 그 폰에만 저장됩니다." \
+            --latest
+          echo "받는 주소: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/latest/download/personal-assistant.apk" >> "$GITHUB_STEP_SUMMARY"

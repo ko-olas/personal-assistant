@@ -4,3 +4,15 @@ dev-dist/
 *.log
 .env
 .env.*
+
+# 비공개 저장소(personal-assistant-private)에만 올리는 파일
+CLAUDE.md
+docs/포트폴리오.md
+공부/
+.git-private/
+
+# 안드로이드 앱 서명 열쇠 (어느 저장소에도 올리지 않음)
+*.p12
+*.pfx
+*.jks
+*.keystore

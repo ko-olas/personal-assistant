@@ -84,6 +84,11 @@ export function briefingText(items: Item[], day: Date): { title: string; body: s
 export function useNotifier(store: Store, settings: Settings, rev: number, onToast: (msg: string) => void) {
   const cache = useRef<Item[]>([]);
 
+  // 저장소(계정)가 바뀌면 이전 항목으로 알리지 않기
+  useEffect(() => {
+    cache.current = [];
+  }, [store]);
+
   // 항목 캐시: 변경 시 + 5분마다 새로고침
   useEffect(() => {
     let alive = true;

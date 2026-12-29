@@ -64,3 +64,8 @@ export function reminderLabel(min: number, allDay: boolean): string {
   if (min < 1440) return `${min / 60}시간 전`;
   return `${min / 1440}일 전`;
 }
+
+/** 올해가 아니면 연도도 붙인 날짜 */
+export function koreanDateYear(d: Date, now = new Date()): string {
+  return `${d.getFullYear() === now.getFullYear() ? '' : `${d.getFullYear()}년 `}${koreanDate(d)}`;
+}

@@ -26,6 +26,7 @@ export interface Item {
   done: boolean;
   /** 구글 캘린더 colorId ('1'~'11'). 없으면 기본색 */
   color?: string;
+  /** 반복 일정의 회차(seriesId 있음)인데 'none'이면: 규칙을 아직 모르거나 앱이 다루지 않는 규칙 */
   repeat: Repeat;
 }
 

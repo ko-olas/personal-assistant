@@ -11,8 +11,8 @@ let header: (t: string) => Row;
 let writes: any[];
 
 const cell = (range: string) => {
-  const m = range.match(/^'(.+)'!A(\d+)/)!;
-  return { name: m[1], row: Number(m[2]) - 2 };
+  const m = range.match(/^'(.+)'!([A-Z])(\d+)/)!;
+  return { name: m[1], col: m[2].charCodeAt(0) - 65, row: Number(m[3]) - 2 };
 };
 
 beforeEach(() => {
@@ -53,8 +53,8 @@ beforeEach(() => {
     if (path.endsWith('/values:batchUpdate')) {
       writes.push(body);
       for (const d of body.data) {
-        const { name, row } = cell(d.range);
-        d.values[0].forEach((v: string | number, i: number) => { book[name][row][i] = v; });
+        const { name, col, row } = cell(d.range);
+        d.values[0].forEach((v: string | number, i: number) => { book[name][row][col + i] = v; });
       }
       return json({});
     }

@@ -78,6 +78,13 @@ export function parseAmount(text: string): number | null {
   return v > 0 ? v : null;
 }
 
+/** 시트 칸의 값 → 금액. '4천원'처럼 직접 적은 것도 읽고, 못 읽거나 0 이하면 null */
+export function readMoney(v: unknown): number | null {
+  if (typeof v === 'number') return v > 0 ? v : null;
+  const s = String(v ?? '').trim();
+  return parseAmount(s) ?? (/^\d+\.\d+$/.test(s) && Number(s) > 0 ? Number(s) : null);
+}
+
 /** '커피 4500'처럼 항목 칸에 한꺼번에 쓴 경우 나누기 */
 export function splitLine(line: string): { item: string; amount: number } | null {
   const m = line.trim().match(/^(.+?)\s+([\d,.만천]+원?)$/);

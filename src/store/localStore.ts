@@ -1,7 +1,8 @@
 import { RRule, Frequency } from 'rrule';
 import type { Item, ItemInput, Repeat, Scope } from '../types';
 import type { Store } from './Store';
-import { shiftSeries, sortItems } from './Store';
+import { changedFields, checkSeriesDone, moveSeries, sortItems } from './Store';
+import { DeletedError } from '../google/errors';
 import { parseLocal, toDateStr, toLocalIso } from '../lib/date';
 
 /** 브라우저(localStorage)에만 저장하는 저장소. 구글 연결 전 체험·오프라인용 */
@@ -50,8 +51,9 @@ export class LocalStore implements Store {
     return this.read();
   }
 
-  clearAll(): void {
-    this.write([]);
+  /** 한 항목(반복이면 원본째) 지우기 */
+  drop(id: string): void {
+    this.write(this.read().filter((r) => r.id !== id));
   }
 
   async list(from: Date, to: Date): Promise<Item[]> {
@@ -93,24 +95,26 @@ export class LocalStore implements Store {
 
   async update(item: Item, next: ItemInput, scope: Scope): Promise<void> {
     const records = this.read();
+    const changed = changedFields(item, next);
+    const i = records.findIndex((r) => r.id === (item.seriesId ?? item.id));
+    if (i < 0) throw new DeletedError('일정');
+    const r = records[i];
     if (!item.seriesId) {
-      const i = records.findIndex((r) => r.id === item.id);
-      if (i >= 0) records[i] = { ...records[i], ...next };
+      records[i] = { ...r, ...changed };
     } else {
-      const i = records.findIndex((r) => r.id === item.seriesId);
-      if (i < 0) return;
-      const r = records[i];
       if (scope === 'this') {
+        if (r.exdates?.includes(item.start)) throw new DeletedError('일정');
         r.exdates = [...(r.exdates ?? []), item.start];
         records.push({ ...next, repeat: 'none', id: uid() });
       } else {
-        const { start, end } = shiftSeries(r.start, item, next);
-        const delta = parseLocal(start).getTime() - parseLocal(r.start).getTime();
-        const exdates = (r.exdates ?? []).map((x) => {
-          const d = new Date(parseLocal(x).getTime() + delta);
-          return next.allDay ? toDateStr(d) : toLocalIso(d);
-        });
-        records[i] = { ...next, id: r.id, start, end, exdates };
+        // 완료 표시는 원본에 적지 않습니다 (앞으로의 회차가 모두 완료됨)
+        checkSeriesDone(changed);
+        const { done, ...rest } = changed;
+        const moved = rest.start !== undefined ? moveSeries({ ...r, exdates: r.exdates ?? [] }, item, next) : {};
+        records[i] = { ...r, ...rest, ...moved };
+        this.write(records);
+        if (done !== undefined) await this.update(item, { ...item, ...rest, done }, 'this');
+        return;
       }
     }
     this.write(records);

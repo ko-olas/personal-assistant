@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { classify, EXPENSE_CATEGORIES, INCOME_CATEGORIES, parseAmount, splitLine } from '../src/ledger/classify';
-import { dueFixed, LedgerStore, parseTables, type Fixed } from '../src/ledger/ledger';
-import type { AllRows, Row, TableBackend, TableName } from '../src/ledger/tables';
+import { copyTables, dueFixed, LedgerStore, parseTables, type Fixed } from '../src/ledger/ledger';
+import type { AllRows, Row, RowEdit, TableBackend, TableName } from '../src/ledger/tables';
 
 class MemoryTables implements TableBackend {
   rows: AllRows = { 내역: [], 고정지출: [], 분류규칙: [], 설정: [] };
@@ -14,6 +14,15 @@ class MemoryTables implements TableBackend {
       if (i >= 0) this.rows[t][i] = r;
       else this.rows[t].push(r);
     }
+  }
+  async patch(t: TableName, edits: RowEdit[]) {
+    const missing: string[] = [];
+    for (const { key, cells } of edits) {
+      const row = this.rows[t].find((x) => x[0] === key);
+      if (row) Object.entries(cells).forEach(([c, v]) => (row[Number(c)] = v));
+      else missing.push(key);
+    }
+    return missing;
   }
   async remove(t: TableName, key: string) {
     this.rows[t] = this.rows[t].filter((r) => r[0] !== key);
@@ -96,4 +105,19 @@ it('시트에서 직접 고친 값도 읽는다', () => {
   ]);
   expect(d.skipped).toEqual(['x', '날짜 없는 커피']);
   expect(d.budget).toBe(1000000);
+});
+
+describe('기기의 가계부를 시트로 옮기기', () => {
+  it('시트에 이미 있는 내역은 건너뛰고, 옮긴 표를 하나씩 알린다', async () => {
+    const phone = new MemoryTables();
+    const sheet = new MemoryTables();
+    phone.rows = { 내역: [['a', '예전'], ['b', '새것']], 고정지출: [['f', '예전']], 분류규칙: [['커피', '식비']], 설정: [['월예산', 1]] };
+    sheet.rows = { 내역: [['a', '시트에서 고침']], 고정지출: [['f', '시트에서 고침']], 분류규칙: [], 설정: [['월예산', 100]] };
+    const done: string[] = [];
+    expect(await copyTables(phone, sheet, true, (t) => done.push(t))).toBe(2);
+    expect(sheet.rows).toEqual({
+      내역: [['a', '시트에서 고침'], ['b', '새것']], 고정지출: [['f', '시트에서 고침']], 분류규칙: [['커피', '식비']], 설정: [['월예산', 100]],
+    });
+    expect(done).toEqual(['내역', '고정지출', '분류규칙', '설정']);
+  });
 });

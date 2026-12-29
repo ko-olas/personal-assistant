@@ -8,9 +8,6 @@ export const isApp = (): boolean => Capacitor.isNativePlatform();
 /** '이 PC에만 저장' 같은 문구에 쓰는 기기 이름 */
 export const deviceName = (): string => (isApp() ? '폰' : 'PC');
 
-/** 구글 로그인 창은 앱 안의 웹 화면에서 막혀 있습니다 */
-export const APP_GOOGLE_NOTICE = '앱에서의 구글 연결은 다음 단계에서 지원할 예정이에요.';
-
 /** 열린 창을 닫는 함수들. 마지막에 열린 창이 맨 뒤 */
 const openDialogs: (() => void)[] = [];
 

@@ -166,6 +166,6 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "일정 비서 앱 $VERSION_CODE" \
-            --notes "갤럭시 폰에서 아래 personal-assistant.apk를 눌러 받으세요. 기존 앱을 지우지 말고 그 위에 설치하면 됩니다. 아직 시험판이라 구글 연결과 폰 알림이 없고, 앱에 적은 내용은 그 폰에만 저장됩니다." \
+            --notes "갤럭시 폰에서 아래 personal-assistant.apk를 눌러 받으세요. 기존 앱을 지우지 말고 그 위에 설치하면 됩니다. 설치한 뒤 앱의 설정에서 구글 계정을 연결하세요. 연결하기 전에 적은 내용은 그 폰에만 저장됩니다." \
             --latest
           echo "받는 주소: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/latest/download/personal-assistant.apk" >> "$GITHUB_STEP_SUMMARY"

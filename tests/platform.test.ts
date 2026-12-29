@@ -1,14 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const cap = vi.hoisted(() => ({ native: false, back: undefined as undefined | (() => void), minimize: vi.fn() }));
-vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => cap.native } }));
+vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => cap.native }, registerPlugin: () => ({}) }));
 vi.mock('@capacitor/app', () => ({
   App: { addListener: (_: string, fn: () => void) => (cap.back = fn), minimizeApp: cap.minimize },
 }));
 
 import { addDialog, startApp } from '../src/lib/platform';
 import { startAutoUpdate } from '../src/lib/autoUpdate';
-import { signIn } from '../src/google/auth';
 
 const classes = new Set<string>();
 let popover: { click: () => void } | null = null;
@@ -65,9 +64,5 @@ describe('안드로이드 앱', () => {
     vi.stubGlobal('navigator', { serviceWorker: { addEventListener } });
     startAutoUpdate();
     expect(addEventListener).not.toHaveBeenCalled();
-  });
-
-  it('구글 로그인은 창을 띄우지 않고 안내', async () => {
-    await expect(signIn('test-id')).rejects.toThrow('다음 단계');
   });
 });
